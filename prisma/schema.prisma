@@ -13,4 +13,17 @@ model User {
   passwordHash String
   name         String?
   createdAt    DateTime @default(now())
+  sessions     Session[]
+}
+
+// 로그인 세션. 쿠키에는 무작위 토큰을 담고, DB에는 그 토큰의 SHA-256 해시만 저장한다.
+// (DB가 유출되더라도 해시만으로는 세션 쿠키를 만들 수 없다.)
+model Session {
+  id        String   @id // 토큰의 SHA-256 해시(hex)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }

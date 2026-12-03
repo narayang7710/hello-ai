@@ -11,10 +11,10 @@ export default function SignupSuccessPage() {
           회원가입이 완료되었습니다. 환영합니다!
         </p>
         <Link
-          href="/"
+          href="/login"
           className="mt-6 inline-flex h-11 items-center justify-center rounded-lg bg-zinc-900 px-6 font-medium text-white hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
         >
-          홈으로
+          로그인하기
         </Link>
       </div>
     </main>

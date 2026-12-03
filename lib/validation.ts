@@ -24,3 +24,20 @@ export const signupSchema = z.object({
 export type SignupInput = z.infer<typeof signupSchema>;
 
 export type SignupFieldErrors = Partial<Record<keyof SignupInput, string[]>>;
+
+// 로그인은 형식만 확인한다. 비밀번호 규칙은 가입 시에만 적용한다.
+export const loginSchema = z.object({
+  email: z
+    .string({ error: "이메일을 입력해 주세요." })
+    .trim()
+    .toLowerCase()
+    .pipe(z.email({ error: "올바른 이메일 형식이 아닙니다." })),
+  password: z
+    .string({ error: "비밀번호를 입력해 주세요." })
+    .min(1, { error: "비밀번호를 입력해 주세요." })
+    .max(72, { error: "이메일 또는 비밀번호가 올바르지 않습니다." }),
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export type LoginFieldErrors = Partial<Record<keyof LoginInput, string[]>>;
