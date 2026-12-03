@@ -1,5 +1,12 @@
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import {
+  clearEmailFailures,
+  getClientIp,
+  getRetryAfterSeconds,
+  loginLimitKeys,
+  recordLoginFailure,
+} from "@/lib/login-rate-limit";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/session";
 import { loginSchema } from "@/lib/validation";
@@ -38,6 +45,20 @@ export async function POST(request: Request) {
 
   const { email, password } = parsed.data;
 
+  // 비밀번호 비교(bcrypt)보다 먼저 확인해, 막힌 요청에는 계산 비용도 쓰지 않는다.
+  // 가입 여부와 상관없이 같은 기준으로 막으므로 이 응답으로 가입 여부를 알 수는 없다.
+  const limitKeys = loginLimitKeys(email, getClientIp(request));
+  const retryAfter = await getRetryAfterSeconds(limitKeys);
+  if (retryAfter !== null) {
+    const minutes = Math.ceil(retryAfter / 60);
+    return Response.json(
+      {
+        message: `로그인 시도가 너무 많습니다. ${minutes}분 후에 다시 시도해 주세요.`,
+      },
+      { status: 429, headers: { "Retry-After": String(retryAfter) } },
+    );
+  }
+
   const user = await prisma.user.findUnique({
     where: { email },
     select: { id: true, email: true, name: true, passwordHash: true },
@@ -48,9 +69,11 @@ export async function POST(request: Request) {
     user?.passwordHash ?? (await getDummyHash()),
   );
   if (!user || !passwordOk) {
+    await recordLoginFailure(limitKeys);
     return Response.json({ message: INVALID_CREDENTIALS }, { status: 401 });
   }
 
+  await clearEmailFailures(email);
   await createSession(user.id);
 
   return Response.json(
