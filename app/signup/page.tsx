@@ -47,7 +47,11 @@ export default function SignupPage() {
       });
 
       if (res.ok) {
-        router.push("/signup/success");
+        const data = await res.json().catch(() => null);
+        // 가입과 동시에 로그인된다. 세션 생성에만 실패했다면 로그인 페이지로 안내한다.
+        router.push(data?.loggedIn ? "/signup/success" : "/login");
+        // 로그아웃 상태로 그려 둔 화면이 남지 않도록 서버 컴포넌트를 다시 불러온다.
+        router.refresh();
         return;
       }
 

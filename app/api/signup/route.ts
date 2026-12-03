@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { createSession } from "@/lib/session";
 import { signupSchema } from "@/lib/validation";
 
 const DUPLICATE_EMAIL = { email: ["이미 가입된 이메일입니다."] };
@@ -43,13 +44,13 @@ export async function POST(request: Request) {
 
   const passwordHash = await bcrypt.hash(password, 12);
 
+  let user: { id: string; email: string; name: string | null };
   try {
-    const user = await prisma.user.create({
+    user = await prisma.user.create({
       data: { email, passwordHash, name: name || null },
       // 비밀번호 해시는 절대 응답에 포함하지 않는다.
       select: { id: true, email: true, name: true },
     });
-    return Response.json(user, { status: 201 });
   } catch (error) {
     // 위 중복 확인과 생성 사이에 같은 이메일로 동시에 가입한 경우
     if (
@@ -63,4 +64,17 @@ export async function POST(request: Request) {
     }
     throw error;
   }
+
+  // 가입하면 바로 로그인된 상태로 만든다.
+  // 세션 생성에 실패해도 계정은 이미 만들어졌으므로 가입 자체는 성공으로 응답하고,
+  // 클라이언트가 로그인 페이지로 안내하도록 loggedIn: false를 돌려준다.
+  let loggedIn = true;
+  try {
+    await createSession(user.id);
+  } catch (error) {
+    console.error("가입 후 자동 로그인 실패", error);
+    loggedIn = false;
+  }
+
+  return Response.json({ ...user, loggedIn }, { status: 201 });
 }
